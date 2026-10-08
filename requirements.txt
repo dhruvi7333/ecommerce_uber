@@ -1,0 +1,5 @@
+pandas
+openpyxl
+selenium>=4.16
+webdriver-manager
+zipcodes
