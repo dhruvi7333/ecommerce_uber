@@ -1,8 +1,8 @@
 #config.py
 SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 465
-SENDER_EMAIL = "t2001e01s01t@gmail.com"   
-SENDER_PASSWORD = "garb brnm qnwt ltdc"
+SMTP_PORT = port
+SENDER_EMAIL = "email"   #desired mail of the sender on which the app is created 
+SENDER_PASSWORD = "password"  #the app password for the same 
 
 STATE_MAP = {
     'CA': 'California', 'NY': 'New York', 'PA': 'Pennsylvania', 'TX': 'Texas',
@@ -17,5 +17,3 @@ TZ_OFFSETS = {
     'CT': -6, 'CST': -6, 'CDT': -5,
     'EST': -5, 'EDT': -4
 }
-
-
