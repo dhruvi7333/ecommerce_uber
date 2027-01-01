@@ -1,18 +1,11 @@
 #timezone_utils.py
-# ==========================================
-# 2. TIMEZONE LOOKUP
-# ==========================================
 import logging
 import re
 import pandas as pd
 from datetime import datetime, timedelta
 from config import STATE_MAP   # fixed import
 import zipcodes
-
-
-# ==========================================
 # 0. DUPLICATE-DETECTION HELPERS
-# ==========================================
 _STORE_ID_RE = re.compile(r'/store/[^/]+/([^/?]+)')
 
 
@@ -84,10 +77,7 @@ def determine_timezone_and_state(zip_val):
         pass
     return "Unknown State", "Unknown Timezone"
 
-# ==========================================================
 # 1. HELPER ENGINE FOR TIMING RESOLUTION
-# ==========================================================
-
 def expand_days(day_part_lower, days_order):
     """Expand ranges like 'Monday - Friday' or 'Every Day' into explicit day list."""
     if "every day" in day_part_lower or "daily" in day_part_lower:
@@ -118,8 +108,7 @@ def time_in_range(current_time, start_time, end_time):
 
 DAYS_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
-# A full "10:00 AM - 10:00 PM" pair, and the position of the first clock time in
-# a string (used to split "Saturday 11:00 AM - 10:00 PM" into day part + times).
+# A full "10:00 AM - 10:00 PM" pair, and the position of the first clock time in a string (used to split "Saturday 11:00 AM - 10:00 PM" into day part + times).
 _TIME_RANGE_RE = re.compile(
     r'(\d{1,2}:\d{2}\s?(?:AM|PM))\s*-\s*(\d{1,2}:\d{2}\s?(?:AM|PM))', re.IGNORECASE)
 _FIRST_TIME_RE = re.compile(r'\d{1,2}:\d{2}\s?(?:AM|PM)', re.IGNORECASE)
@@ -139,8 +128,7 @@ def _covered_days(day_part):
     if "every day" in low or "everyday" in low or "daily" in low:
         return list(DAYS_ORDER)
 
-    # Pick out day names in the order they appear, so 'Mon - Fri', 'Monday to
-    # Friday' and 'Monday-Friday' all resolve the same way.
+    # Pick out day names in the order they appear, so 'Mon - Fri', 'Monday to Friday' and 'Monday-Friday' all resolve the same way.
     found = []
     for m in re.finditer(r'[a-z]+', low):
         w = m.group(0)
@@ -244,10 +232,7 @@ def calculate_status(timing_string, day_name, store_local_time):
             return "Open"
 
     return "Closed"
-
-# ==========================================================
 # FORCE-CLOSED DETECTION via Uber's own "next open" line
-# ==========================================================
 # Uber Eats prints one authoritative status line in the store info panel BEFORE
 # the weekly-hours dropdown is expanded:
 #
@@ -370,11 +355,8 @@ def parse_uber_next_open(text, store_local_dt):
     if re.search(r'\bopen\s+until\b|\bopen\s+now\b|\bopen\s+24\b|\bopen\s*·', low):
         return ("open", None)
 
-    # Relative countdown: "Opens in 51 min" / "Opens in 2 hours". Uber is saying
-    # the store is CLOSED now and reopens after that gap. Return it as its own
-    # kind, with the absolute reopen time, so the caller can treat a short
-    # near-term reopen (a likely brief pause) differently from a definite
-    # day/time reopen.
+    # Relative countdown: "Opens in 51 min" / "Opens in 2 hours". Uber is saying the store is CLOSED now and reopens after that gap. Return it as its own
+    # kind, with the absolute reopen time, so the caller can treat a short near-term reopen (a likely brief pause) differently from a definite day/time reopen.
     m_rel = re.search(r'opens?\s+in\s+(\d+)\s*(min|hour|hr)', low)
     if m_rel:
         qty = int(m_rel.group(1))
@@ -430,9 +412,7 @@ def parse_uber_next_open(text, store_local_dt):
     return (None, None)
 
 
-# Minimum gap between Uber's next-open and the schedule's next-open before we
-# call it a pause. A genuine overnight closure has them agreeing to the minute,
-# so 45 min comfortably clears parsing/rounding noise while still catching a
+# Minimum gap between Uber's next-open and the schedule's next-open before we call it a pause. A genuine overnight closure has them agreeing to the minute, so 45 min comfortably clears parsing/rounding noise while still catching a
 # same-day pause ("opens 2 PM" vs scheduled 10 AM) and any day-skip.
 _PAUSE_GAP = timedelta(minutes=45)
 
@@ -614,214 +594,3 @@ def decide_store_status(status_lines, timing_string, store_local_dt):
 
     # 6. Nothing recognized -> schedule verdict.
     return ("Open" if open_now else "Closed", "")
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# #timezone_utils.py all good just updating the file to remove the excess junk 
-# # ==========================================
-# # 2. TIMEZONE LOOKUP
-# # ==========================================
-# import logging
-# import re
-# import pandas as pd
-# from datetime import datetime
-# from config import STATE_MAP   # fixed import
-# import zipcodes
-
-
-# # ==========================================
-# # 0. DUPLICATE-DETECTION HELPERS
-# # ==========================================
-# _STORE_ID_RE = re.compile(r'/store/[^/]+/([^/?]+)')
-
-
-# def extract_store_id(url):
-#     """
-#     Uber Eats URLs look like:
-#         https://www.ubereats.com/store/<slug>/<store-id>?diningMode=DELIVERY
-#     The segment AFTER the slug is the stable per-listing ID - two URLs with
-#     different slugs (e.g. a store renamed/relisted on Uber Eats) but the same
-#     trailing ID are the same listing. Falls back to the slug alone, then the
-#     full normalized URL, if the URL doesn't match the expected shape.
-#     """
-#     if not url:
-#         return ""
-#     url = str(url).strip()
-#     m = _STORE_ID_RE.search(url)
-#     if m:
-#         return m.group(1).split('?')[0].lower()
-#     if '/store/' in url:
-#         return url.split('/store/')[1].split('/')[0].split('?')[0].lower()
-#     return url.rstrip('/').lower()
-
-
-# def normalize_text(s):
-#     """Lowercase, strip to alphanumerics only - for tolerant text comparisons
-#        (e.g. matching store names/addresses despite punctuation or spacing
-#        differences)."""
-#     return re.sub(r'[^a-z0-9]', '', str(s or '').lower())
-
-
-# def determine_timezone_and_state(zip_val):
-#     if pd.isna(zip_val) or str(zip_val).strip() == "" or str(zip_val).lower() == 'nan':
-#         return "Unknown State", "Unknown Timezone"
-        
-#     zip_str = str(zip_val).split('.')[0].strip().split('-')[0].strip()
-#     clean_zip = re.sub(r'[^0-9]', '', zip_str)[:5].zfill(5)
-    
-#     if len(clean_zip) != 5:
-#         return "Unknown State", "Unknown Timezone"
-        
-#     try:
-        
-#         data = zipcodes.matching(clean_zip)
-#         if data:
-#             z_info = data[0]
-#             abbr = z_info.get('state', 'Unknown').upper()
-#             state_full = STATE_MAP.get(abbr, abbr)
-#             raw_tz = z_info.get('timezone', '')
-#             tz_str = str(raw_tz).lower()
-
-#             if 'pacific' in tz_str or raw_tz in [-8, '-8', -8.0]: 
-#                 return state_full, "PT"
-#             elif 'mountain' in tz_str or raw_tz in [-7, '-7', -7.0]: 
-#                 return state_full, "MST"
-#             elif 'central' in tz_str or raw_tz in [-6, '-6', -6.0]: 
-#                 return state_full, "CT"
-#             elif 'eastern' in tz_str or raw_tz in [-5, '-5', -5.0]: 
-#                 return state_full, "EST"
-
-#             if abbr in ['CA', 'OR', 'WA', 'NV']:
-#                 return state_full, "PT"
-#             elif abbr in ['AZ', 'CO', 'UT', 'NM', 'WY', 'MT', 'ID']:
-#                 return state_full, "MST"
-#             elif abbr in ['TX', 'OK', 'KS', 'NE', 'SD', 'ND', 'MN', 'IA', 'MO', 'AR', 'LA', 'MS', 'AL', 'TN', 'KY', 'IL', 'WI']:
-#                 return state_full, "CT"
-#             elif abbr in ['FL', 'GA', 'SC', 'NC', 'VA', 'WV', 'MD', 'DE', 'PA', 'NJ', 'NY', 'CT', 'RI', 'MA', 'VT', 'NH', 'ME', 'OH', 'MI', 'IN']:
-#                 return state_full, "EST"
-#     except Exception:
-#         pass
-#     return "Unknown State", "Unknown Timezone"
-
-# # ==========================================================
-# # 1. HELPER ENGINE FOR TIMING RESOLUTION
-# # ==========================================================
-
-# def expand_days(day_part_lower, days_order):
-#     """Expand ranges like 'Monday - Friday' or 'Every Day' into explicit day list."""
-#     if "every day" in day_part_lower or "daily" in day_part_lower:
-#         return days_order
-#     if "-" in day_part_lower:
-#         try:
-#             start_d, end_d = [d.strip() for d in day_part_lower.split('-')]
-#             if start_d in days_order and end_d in days_order:
-#                 idx_s = days_order.index(start_d)
-#                 idx_e = days_order.index(end_d)
-#                 if idx_s <= idx_e:
-#                     return days_order[idx_s:idx_e+1]
-#                 else:  # wrap around (e.g. Friday - Monday)
-#                     return days_order[idx_s:] + days_order[:idx_e+1]
-#         except Exception:
-#             return []
-#     elif day_part_lower in days_order:
-#         return [day_part_lower]
-#     return []
-
-# def time_in_range(current_time, start_time, end_time):
-#     """Check if current_time falls between start_time and end_time, handling overnight ranges."""
-#     if start_time <= end_time:
-#         return start_time <= current_time <= end_time
-#     else:  # Overnight rollover case (e.g., 11:00 PM to 2:00 AM)
-#         return current_time >= start_time or current_time <= end_time
-
-
-# def calculate_status(timing_string, day_name, store_local_time):
-#     """
-#     Groups Day headers with all their associated Time blocks correctly,
-#     handles multiple ranges per day, and expands 'Everyday/Daily'.
-#     """
-#     if not timing_string or not timing_string.strip():
-#         return "Closed"
-        
-#     days_order = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-#     target_day = day_name.lower().strip()
-#     current_time_only = store_local_time.time() if isinstance(store_local_time, datetime) else store_local_time
-
-#     tokens = [t.strip() for t in re.split(r'[;\n]', timing_string) if t.strip()]
-#     current_day_range = None
-
-#     for token in tokens:
-#         is_day = (
-#             any(d in token.lower() for d in days_order)
-#             or "every day" in token.lower()
-#             or "everyday" in token.lower()
-#             or "daily" in token.lower()
-#         )
-        
-#         if is_day:
-#             current_day_range = token
-#             continue
-
-#         if current_day_range:
-#             day_part_lower = current_day_range.lower().strip()
-#             covered_days = []
-
-#             if "every day" in day_part_lower or "everyday" in day_part_lower or "daily" in day_part_lower:
-#                 covered_days = days_order
-#             elif "-" in day_part_lower:
-#                 try:
-#                     start_d, end_d = [d.strip() for d in day_part_lower.split('-')]
-#                     if start_d in days_order and end_d in days_order:
-#                         idx_s = days_order.index(start_d)
-#                         idx_e = days_order.index(end_d)
-#                         if idx_s <= idx_e:
-#                             covered_days = days_order[idx_s:idx_e+1]
-#                         else:
-#                             covered_days = days_order[idx_s:] + days_order[:idx_e+1]
-#                 except Exception as e:
-#                     logging.warning(f"Failed to expand day range '{day_part_lower}': {e}")
-#                     continue
-#             elif day_part_lower in days_order:
-#                 covered_days = [day_part_lower]
-
-#             if target_day in covered_days:
-#                 if "closed" in token.lower():
-#                     continue
-#                 if "24" in token.lower() or "24/7" in token.lower():
-#                     return "Open"
-
-#                 ranges = re.findall(
-#                     r'(\d{1,2}:\d{2}\s?(?:AM|PM))\s*-\s*(\d{1,2}:\d{2}\s?(?:AM|PM))',
-#                     token,
-#                     re.IGNORECASE
-#                 )
-#                 for start_str, end_str in ranges:
-#                     try:
-#                         start_t = datetime.strptime(start_str.upper(), "%I:%M %p").time()
-#                         end_t = datetime.strptime(end_str.upper(), "%I:%M %p").time()
-#                         if time_in_range(current_time_only, start_t, end_t):
-#                             return "Open"
-#                     except Exception as e:
-#                         logging.warning(f"Failed to parse time range in token '{token}': {e}")
-#                         continue
-
-#     return "Closed"
